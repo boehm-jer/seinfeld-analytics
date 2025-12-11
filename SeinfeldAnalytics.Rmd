@@ -1,0 +1,250 @@
+---
+title: "Seinfeld Analytics | Version 1.0"
+author: "Jeremy Boehme"
+date: "`r Sys.Date()`" # Inline R code for dynamic date
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+  html_document: 
+    toc: true
+    toc_depth: 2
+    toc_float: true
+---
+
+# Introduction
+
+This data exploration is in it's first phase of development. This document mentions five key questions that it aims to explore. This document is currently in version 1.0, which will only explore the first of the five questions. Later iterations will include exploration of the remaining questions.
+
+# Setup
+
+## Dependencies
+
+```{r dependencies, message=FALSE, warning=FALSE}
+
+options(repos = c(CRAN = "https://cloud.r-project.org"))
+
+install.packages(c("dplyr","tidyverse","assertions","ggplot2","tinytex"))
+library(dplyr)
+library(tidyverse)
+library(assertions)
+library(ggplot2)
+
+
+
+#install.packages("ggplot2","skimr","janitor")
+#library(janitor)
+#library(stringr)
+
+```
+
+## Import
+
+Download and extract the two CSV files from the **Seinfeld Chronicles** data set via **Kaggle**.
+
+Place the CSV files in the root folder for this project.
+
+In the chunk below, you will use the `read_csv()` function to import data from the project folder and save it as two data frames called `episodes_df` and `scripts_df`.
+
+```{r import, message=FALSE, warning=TRUE}
+episodes_df <- read_csv("episode_info.csv")
+scripts_df <- read_csv("scripts.csv")
+
+```
+
+## Validate
+
+```{r validate, message=FALSE, warning=TRUE}
+# Validate the data (e.g., has the right number of data rows)
+
+actualEpisodesRows <- nrow(episodes_df)
+predictedEpisodesRows <- 174
+actualScriptsRows <- nrow(scripts_df)
+predictedScriptsRows <- 54616
+
+assert(actualEpisodesRows == predictedEpisodesRows)
+assert(actualScriptsRows == predictedScriptsRows)
+
+```
+
+## View
+
+```{r view}
+head(episodes_df)
+head(scripts_df)
+```
+
+------------------------------------------------------------------------
+
+# Exploration
+
+## Quest Outline
+
+Some key questions I've always wanted to answer:
+
+A.  Who is Bob Sacamano?
+
+B.  Who is in what episodes? (e.g, Kramer is not in "The Chinese Restaurant" episode).
+
+C.  When does Larry David appear? (e.g., voice-over dialogue).
+
+D.  How many episodes include stand-up comedy recordings?
+
+E.  How many episodes freeze the frame on the "punchline" of the episode ending?
+
+*Some of these might not be possible to answer from the original data set alone, but I'm going to see just how many of the questions we can answer.*
+
+------------------------------------------------------------------------
+
+## A.) Who is Bob Sacamano\*
+
+\* *Spelled (at minimum) four different ways in the scripts:* Sacamano, *Saccammano, Sacammano, and Sacammanno.*
+
+### Outline of Steps
+
+1.  Filter data by lines of dialog that contain "Bob Sac".
+2.  Count the number of episodes total where he is mentioned.
+3.  Generate a list of the episodes where these lines of dialog originate.
+4.  List all characters and dialog lines by episode then line order.
+5.  Show who mentions his name the most.
+6.  Write up a profile of Bob Sac. (This guy has had a very interesting life).
+
+### Step 1: Filter data by lines of dialog that contain "Bob Sac".
+
+```{r Question-A_Step-1}
+
+scripts_df %>%
+  mutate(scripts_df, HasBobSac = str_detect(Dialogue, "Bob Sac")) %>%
+  filter(HasBobSac == TRUE) %>%
+  head()
+
+```
+
+### Step 2: Count the total number of episodes where Bob Sac is mentioned.
+
+```{r Question-A_Step-2}
+
+bobSacEpisodeCount <- scripts_df %>%
+  mutate(scripts_df, HasBobSac = str_detect(Dialogue, "Bob Sac")) %>%
+  filter(HasBobSac == TRUE) %>%
+  distinct(SEID) %>%
+  nrow()
+
+cat("Number of Bob Sacamano Episodes: ", as.character(bobSacEpisodeCount))
+  
+
+```
+
+### Step 3: List the episodes where these lines of dialogue originate.
+
+```{r Question-A_Step-3}
+
+bobSacScripts_df <- scripts_df %>%
+  mutate(scripts_df, HasBobSac = str_detect(Dialogue, "Bob Sac")) %>%
+  filter(HasBobSac == TRUE) %>%
+  distinct(SEID) %>%
+  select(SEID)
+bobSacEpisodes_df <- bobSacScripts_df %>%
+  left_join(episodes_df, by = "SEID")
+
+# Validate the correct number of episodes (based on data from step 2) 
+actualBobSacEpisodeRows <- bobSacEpisodes_df %>% nrow()
+predictedBobSacEpisodeRows <- 10
+assert(actualBobSacEpisodeRows == predictedBobSacEpisodeRows)
+
+head(bobSacEpisodes_df, n=actualBobSacEpisodeRows)
+
+```
+
+### Step 4: List all Bob Sac dialogue lines by episode, then line order.
+
+```{r Question-A_Step-4}
+
+bobSacLines_df <- scripts_df %>%
+  mutate(scripts_df, HasBobSac = str_detect(Dialogue, "Bob Sac")) %>%
+  filter(HasBobSac == TRUE) %>%
+  select(SEID,Character,Dialogue)
+
+# Validate the correct number of rows for dialouge 
+actualBobSacLinesRows <- nrow(bobSacLines_df)
+predictedBobSacLinesRows <- 13
+assert(actualBobSacLinesRows == predictedBobSacLinesRows)
+
+head(bobSacLines_df)
+
+```
+
+### Step 5: Show who mentions Bob's name the most.
+
+*This part I will eventually create a script to generate. But until then, here is who mentioned Bob Sac.*
+
+-   Kramer mentions his name nine times.
+
+-   Elaine mentions his name three times.
+
+-   Jerry mentions his name once (S08E08)
+
+    -   "You know my friend Bob Sacamano?"
+
+    -   We actually lose the line of dialogue that follows this setup, but here's the line we're missing:\
+        *"Well, he called last night about 3 a.m. and we got to talking, he sells Russian hats down at battery park, forty bucks."*
+
+-   George has never once mentioned his name.
+
+```{r Question-A_Step-5}
+#TODO: Use ggplot to make a graph of the "Bob Sac" mentions by character.
+
+mentions <- bobSacLines_df %>% 
+  count(Character, name="Mentions")
+mentions <- mentions %>%
+  mutate(Mentions = as.numeric(unlist(Mentions)))
+
+mentions <- mentions %>%
+  mutate(
+    fraction = Mentions / sum(Mentions),
+    percentage = paste0(round(100 * fraction), "%")
+  )
+
+ggplot(mentions, aes(x = 2, y = Mentions, fill = Character)) +
+  geom_bar(stat = "identity", width = 1, color = "white") +
+  coord_polar(theta = "y") +
+  xlim(0.5, 2.5) +
+  geom_text(aes(label = percentage),
+            position = position_stack(vjust = 0.5),  # centers label
+            color = "white", fontface = "bold", size = 4) +
+  theme_void() +
+  ggtitle("Mentions of 'Bob Sacamano' by Character") +
+  theme(
+    legend.position = "right",
+    legend.title = element_blank()
+    )
+
+```
+
+### Step 6: Who is Bob Sacamano?
+
+*This part could **maybe** be programmed, but it would take more effort than I'm willing to invest.*
+
+Here is what we know for certain about Bob Sacamano:
+
+-   He is Kramer's friend.
+
+-   He is Jerry's friend.
+
+-   He probably threw a party once (Elaine asks if Jerry is going to the party).
+
+-   He once stayed with Kramer for a year and a half.
+
+-   He calls Jerry at odd hours of the night (3AM). He and Jerry talk for hours.
+
+-   He once had a hernia operation (and it did not go well).
+
+-   He had shock treatments, but his synapses were so large, it had no effect.
+
+-   He had rabies (or maybe still does?).
+
+-   He sells Russian hats down at battery park at the rate of forty dollars per hat.
+
+-   His father lives in Florida. (Deduced from the context around the line *"Yeah, Bob Saccamano's father."*)
+
+-   He made a fortune from the "paddle with the ball" because he came up with the idea for the rubber band. Before that, people would just hit the ball, and it would fly away.
